@@ -67,6 +67,7 @@ export default function StudentForm() {
   // Dynamic Image Handler: validates and compresses image to Base64
   const onImageChange = async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
 
     // Validate mime type

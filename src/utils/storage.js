@@ -22,7 +22,7 @@ export const DEFAULT_STUDENTS = [
     dob: '2004-08-15',
     gender: 'Male',
     address: 'Flat 402, Sunrise Heights, MG Road, Fort, Mumbai',
-    image: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="%234f46e5"/><circle cx="50" cy="38" r="18" fill="%23fde68a"/><path d="M22 84c4-18 16-24 28-24s24 6 28 24" fill="%23fde68a"/></svg>',
+    image: '/students/aarav.jpg',
     createdAt: new Date(Date.now() - 86400000 * 2).toISOString()
   },
   {
@@ -34,7 +34,7 @@ export const DEFAULT_STUDENTS = [
     dob: '2005-03-22',
     gender: 'Female',
     address: '12/A, Green Valley Residency, Indiranagar, Bengaluru',
-    image: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="%23ec4899"/><circle cx="50" cy="38" r="18" fill="%23fed7aa"/><path d="M22 84c4-18 16-24 28-24s24 6 28 24" fill="%23fed7aa"/></svg>',
+    image: '/students/priya.jpg',
     createdAt: new Date(Date.now() - 86400000).toISOString()
   }
 ];
@@ -81,10 +81,25 @@ export const read = (key, fallback) => {
       }
     }
 
-    // Ensure sample students are populated if students array was empty
-    if (key === KEYS.students && Array.isArray(parsed) && parsed.length === 0) {
-      write(KEYS.students, DEFAULT_STUDENTS);
-      return DEFAULT_STUDENTS;
+    // Ensure sample students are populated, and upgrade old SVG placeholders to real photos
+    if (key === KEYS.students && Array.isArray(parsed)) {
+      if (parsed.length === 0) {
+        write(KEYS.students, DEFAULT_STUDENTS);
+        return DEFAULT_STUDENTS;
+      }
+      const photoById = Object.fromEntries(DEFAULT_STUDENTS.map((d) => [d.id, d.image]));
+      let changed = false;
+      const upgraded = parsed.map((s) => {
+        if (photoById[s.id] && (!s.image || s.image.startsWith('data:image/svg+xml'))) {
+          changed = true;
+          return { ...s, image: photoById[s.id] };
+        }
+        return s;
+      });
+      if (changed) {
+        write(KEYS.students, upgraded);
+        return upgraded;
+      }
     }
 
     return parsed;
@@ -190,6 +205,9 @@ export const compressImage = (file, maxDimension = 300) => {
         canvas.height = Math.round(img.height * scale);
 
         const ctx = canvas.getContext('2d');
+        // Fill white background so transparent PNGs don't turn black in JPEG
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
         // Export as optimized JPEG Base64
